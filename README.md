@@ -2,6 +2,8 @@
 
 Offline PDF to AutoCAD converter that runs in the browser. Drop a vector PDF drawing in, compare the converted CAD against the source, and export a DXF drawn 1:1 at paper size. Nothing is uploaded.
 
+**[Open the live app](https://pdf2dwg2dxf2.netlify.app/)** - no download or install needed.
+
 ![DRAFTFORGE showing the built-in sample drawing](docs/preview.png)
 
 ```
@@ -10,15 +12,15 @@ PDF --PDF.js--> operator list --src/engine.js--> clip, dash, arc fit, hatch --> 
 
 ## Run
 
-This repository holds the source; no prebuilt page is published. To use it, **fork the repository** and build your own copy (Node 20 or newer, no npm dependencies):
+**Use it:** open **[pdf2dwg2dxf2.netlify.app](https://pdf2dwg2dxf2.netlify.app/)** in Edge or Chrome. It starts with a built-in sample drawing; drop your own PDF on the left panel. The PDF is converted inside your browser tab and is not sent to the site.
+
+**Develop it:** this repository holds the source. Fork it and build your own copy (Node 20 or newer, no npm dependencies):
 
 ```bash
 git clone https://github.com/<your-username>/draftforge-pdf-to-dxf
 cd draftforge-pdf-to-dxf
 npm run build      # writes dist/draftforge.html
 ```
-
-Open `dist/draftforge.html` in Edge or Chrome. It starts with a built-in sample drawing; drop your own PDF on the left panel.
 
 **Getting a .DWG:** browsers cannot write Autodesk's binary DWG format. Open the exported DXF in AutoCAD or AutoCAD LT and use **Save As > DWG**, or batch-convert with the free ODA File Converter.
 
