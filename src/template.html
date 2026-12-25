@@ -1,0 +1,261 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>DRAFTFORGE — PDF → AutoCAD DXF / DWG (offline)</title>
+<style>{{src/style.css}}</style>
+</head>
+<body>
+
+<header id="topbar">
+  <div class="brand">
+    <svg width="30" height="30" viewBox="0 0 30 30" fill="none">
+      <rect x="1.5" y="1.5" width="27" height="27" rx="6" stroke="#2e9bff" stroke-width="1.6"/>
+      <path d="M8 22 L15 7 L22 22" stroke="#39d5ff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+      <circle cx="15" cy="7" r="2.1" fill="#97d700"/>
+      <path d="M10.6 17h8.8" stroke="#0077c8" stroke-width="1.6" stroke-linecap="round"/>
+      <circle cx="8" cy="22" r="1.5" fill="#2e9bff"/><circle cx="22" cy="22" r="1.5" fill="#2e9bff"/>
+    </svg>
+    <span class="word">DRAFT<b>FORGE</b></span>
+    <span class="tag">PDF → DXF / DWG</span>
+  </div>
+  <div id="fileChip">
+    <span id="fileName">—</span>
+    <span id="fileBadge" style="display:none">SAMPLE</span>
+    <span id="filePages"></span>
+  </div>
+  <div class="spacer"></div>
+  <div class="status"><span id="statusLed"></span><span id="statusTxt">BOOT</span></div>
+  <button class="tbtn icon" id="btnSound" title="Toggle sound" aria-label="Toggle sound">
+    <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path id="sndPath" d="M11 5 6 9H2v6h4l5 4V5z M15.5 8.5a5 5 0 0 1 0 7 M18.5 5.5a9 9 0 0 1 0 13"/></svg>
+  </button>
+  <button class="tbtn icon" id="btnAbout" title="About & shortcuts" aria-label="About">
+    <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M9.1 9a3 3 0 0 1 5.8 1c0 2-3 2.4-3 4"/><circle cx="12" cy="17.5" r=".6" fill="currentColor"/></svg>
+  </button>
+  <button class="tbtn primary" id="btnOpen">
+    <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3v12m0-12 4 4m-4-4-4 4"/><path d="M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/></svg>
+    Open PDF
+  </button>
+</header>
+
+<div id="app">
+  <!-- LEFT -->
+  <aside id="left">
+    <div id="dropzone" role="button" tabindex="0" aria-label="Drop a PDF or click to browse">
+      <div class="ring"></div>
+      <div class="dz-in">
+        <svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="#39d5ff" stroke-width="1.6">
+          <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/>
+          <path d="M9 15l2 2 4-4" stroke="#97d700" stroke-width="1.8"/>
+        </svg>
+        <div class="t1">Drop a PDF drawing</div>
+        <div class="t2">or click to browse — vector PDFs work best</div>
+        <div class="t3">PROCESSED 100% IN YOUR BROWSER</div>
+      </div>
+    </div>
+    <input type="file" id="fileInput" accept="application/pdf,.pdf" hidden>
+
+    <div class="card">
+      <h3><span class="dot"></span>Document</h3>
+      <dl class="meta">
+        <dt>Pages</dt><dd id="metaPages">—</dd>
+        <dt>Size</dt><dd id="metaSize">—</dd>
+        <dt>Producer</dt><dd id="metaProducer">—</dd>
+        <dt>Vector</dt><dd id="metaVector">—</dd>
+        <dt>Text</dt><dd id="metaText">—</dd>
+      </dl>
+      <div id="warnBox"></div>
+    </div>
+
+    <div class="card">
+      <h3><span class="dot" style="background:var(--acid);box-shadow:0 0 8px var(--acid)"></span>Entities</h3>
+      <div id="statChips"></div>
+    </div>
+
+    <div class="card">
+      <h3><span class="dot" style="background:var(--cyan);box-shadow:0 0 8px var(--cyan)"></span>Sheets</h3>
+      <div id="sheetList"></div>
+    </div>
+
+    <div class="card">
+      <h3><span class="dot" style="background:var(--amber);box-shadow:0 0 8px var(--amber)"></span>Layers</h3>
+      <div id="layerList"></div>
+    </div>
+  </aside>
+
+  <!-- CENTER -->
+  <section class="stagecol">
+    <div class="card" id="stageCard">
+      <div id="stageTools">
+        <div class="seg" id="modeSeg" role="tablist">
+          <button data-mode="cad" class="on">CONVERTED CAD</button>
+          <button data-mode="split">SPLIT</button>
+          <button data-mode="pdf">SOURCE PDF</button>
+        </div>
+        <button class="tool" id="btnFit" title="Fit sheet (0)">⤢ FIT</button>
+        <button class="tool" id="btn11" title="100% zoom">1:1</button>
+        <button class="tool on" id="btnGrid" title="Toggle grid (G)">▦ GRID</button>
+        <span class="hint">drag&nbsp;·&nbsp;pan&nbsp;&nbsp;wheel&nbsp;·&nbsp;zoom&nbsp;&nbsp;dbl-click&nbsp;·&nbsp;fit&nbsp;&nbsp;[ ]&nbsp;·&nbsp;sheets</span>
+      </div>
+      <div id="viewport">
+        <canvas id="view"></canvas>
+        <div class="hud" id="hudTL"><span class="pill"><span id="hudSheet">—</span>&nbsp;&nbsp;<span id="hudMode">CAD</span></span></div>
+        <div class="hud" id="hudTR">
+          <button id="zoomOut" aria-label="Zoom out">−</button>
+          <span class="pill" id="zoomPct">100%</span>
+          <button id="zoomIn" aria-label="Zoom in">+</button>
+        </div>
+        <div class="hud" id="hudBL"><span class="pill">X <b id="coordX">0.00</b>&nbsp;&nbsp;Y <b id="coordY">0.00</b>&nbsp;<span id="coordU">in</span></span></div>
+        <div class="hud" id="hudBR"><div id="scaleBar" style="width:80px"></div><div id="scaleLbl">—</div></div>
+        <span id="splitTagL">◀ CONVERTED DXF</span><span id="splitTagR">SOURCE PDF ▶</span>
+        <div id="splitHandle"><div class="bar"></div><div class="grip">⇔</div></div>
+        <div id="loadOverlay">
+          <svg class="gear" width="46" height="46" viewBox="0 0 24 24" fill="none" stroke="#39d5ff" stroke-width="1.4">
+            <circle cx="12" cy="12" r="3.2"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M19.1 4.9 17 7M7 17l-2.1 2.1"/>
+          </svg>
+          <div id="loadStage">PARSING</div>
+          <div id="loadTrack"><div id="loadBar"></div></div>
+          <div id="loadPct">0%</div>
+        </div>
+        <div id="engineErr"><div class="box">
+          <h4>PDF engine failed to load</h4>
+          <p>The built-in PDF engine did not start. Reload the page; if it persists, open the file in a current Edge or Chrome.</p>
+          <button class="tbtn primary" onclick="location.reload()">Reload</button>
+        </div></div>
+      </div>
+    </div>
+
+    <div class="card" id="consoleCard">
+      <h3><span class="dot" style="background:var(--mag);box-shadow:0 0 8px var(--mag)"></span>Conversion log
+        <span class="sp"></span><span id="logCount" style="letter-spacing:.05em">0</span>
+        <button class="mini" id="btnLogCopy">COPY</button><button class="mini" id="btnLogClear">CLEAR</button>
+      </h3>
+      <div id="logBody"></div>
+    </div>
+  </section>
+
+  <!-- RIGHT -->
+  <aside id="right">
+    <div class="card">
+      <h3><span class="dot"></span>Output</h3>
+      <div class="ctl">
+        <div class="row"><label>Text output<span class="sub">exact = identical look</span></label>
+          <select id="selText"><option value="exact" selected>Exact outlines</option><option value="editable">Editable TEXT</option></select></div>
+        <div class="row"><label>Drawing units<span class="sub">sheet at 1:1 paper size</span></label>
+          <select id="selUnits"><option value="in" selected>Inches</option><option value="mm">Millimeters</option></select></div>
+        <div class="row"><label>Export scope</label>
+          <select id="selScope"><option value="all" selected>All sheets · 1 DXF</option><option value="cur">Current sheet</option><option value="per">1 DXF per sheet (.zip)</option></select></div>
+        <div class="row"><label>Format<span class="sub">opens in AutoCAD 2010+</span></label><span style="font-family:var(--mono);font-size:11px;color:var(--cyan)">DXF AC1024</span></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h3><span class="dot" style="background:var(--cyan);box-shadow:0 0 8px var(--cyan)"></span>Geometry &amp; text</h3>
+      <div class="ctl">
+        <div class="slider"><div class="top"><label>Curve fit tolerance</label><span class="val" id="valTol">0.020 pt</span></div>
+          <input type="range" id="rngTol" min="0.005" max="0.15" step="0.005" value="0.02"></div>
+        <div class="slider"><div class="top"><label>Live-text cap height</label><span class="val" id="valCap">0.72</span></div>
+          <input type="range" id="rngCap" min="0.5" max="1" step="0.01" value="0.72"></div>
+        <div class="slider"><div class="top"><label>Lineweight scale</label><span class="val" id="valLw">1.00×</span></div>
+          <input type="range" id="rngLw" min="0.25" max="3" step="0.05" value="1"></div>
+        <div class="btnrow">
+          <button class="abtn" id="btnReconvert">↻ Re-convert</button>
+          <button class="abtn warnb" id="btnResetSettings">Reset settings</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h3><span class="dot" style="background:var(--acid);box-shadow:0 0 8px var(--acid)"></span>Display</h3>
+      <div class="ctl">
+        <div class="row"><label>Color mode</label>
+          <div class="seg" id="segColor"><button data-c="original" class="on">ORIG</button><button data-c="mono">MONO</button><button data-c="blueprint">BP</button></div></div>
+        <div class="row"><label>Viewport background</label>
+          <select id="selBg"><option value="carbon" selected>Carbon</option><option value="blueprint">Blueprint</option><option value="paper">Paper</option></select></div>
+        <div class="row"><label>Strokes</label><span class="switch"><input type="checkbox" id="tgStrokes" checked><span class="tr"></span><span class="kn"></span></span></div>
+        <div class="row"><label>Fills / hatches</label><span class="switch"><input type="checkbox" id="tgFills" checked><span class="tr"></span><span class="kn"></span></span></div>
+        <div class="row"><label>Text</label><span class="switch"><input type="checkbox" id="tgText" checked><span class="tr"></span><span class="kn"></span></span></div>
+        <div class="row"><label>Grid</label><span class="switch"><input type="checkbox" id="tgGrid" checked><span class="tr"></span><span class="kn"></span></span></div>
+        <div class="slider"><div class="top"><label>Zoom</label><span class="val" id="valZoom">100%</span></div>
+          <input type="range" id="rngZoom" min="0" max="100" step="0.5" value="30"></div>
+        <div class="btnrow"><button class="abtn" id="btnResetView">⤢ Reset view</button></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h3><span class="dot" style="background:var(--amber);box-shadow:0 0 8px var(--amber)"></span>Export</h3>
+      <div class="export">
+        <button class="xbtn main" id="btnExportDxf">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3v12m0 0 4-4m-4 4-4-4"/><path d="M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/></svg>
+          EXPORT FOR AUTOCAD <small>.DXF</small>
+        </button>
+        <button class="xbtn sec amber" id="btnExportDwg">⚙ How to make the .DWG <small>kit .zip</small></button>
+      </div>
+      <div class="privacy">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#97d700" stroke-width="2"><rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg>
+        <span>Runs offline in this tab — nothing is uploaded, nothing is fetched. Browsers cannot write Autodesk's binary DWG; open the DXF in AutoCAD and <b>Save As → DWG</b> (lossless).</span>
+      </div>
+    </div>
+  </aside>
+</div>
+
+<footer id="foot">
+  <span><b>DRAFTFORGE</b> v2.0</span><span class="sep">|</span>
+  <span>offline · PDF.js 3.11 built in</span><span class="sep">|</span>
+  <span>output: AutoCAD 2010 DXF · clips honoured · true arcs · exact glyph fills · lineweights</span><span class="sep">|</span>
+  <span>1:1 paper size, sheets side by side in Model space</span>
+</footer>
+
+<!-- DWG modal -->
+<div class="modal" id="modalDwg">
+  <div class="box">
+    <div class="hd">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#ffb020" stroke-width="2"><path d="M12 9v4m0 4h.01"/><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/></svg>
+      <h4>Getting a native .DWG</h4>
+      <button class="xclose" id="btnDwgClose">✕</button>
+    </div>
+    <div class="bd">
+      <p><b>DWG is Autodesk's closed binary format</b> — no browser can write it, and this tool never sends your drawing to an online converter. The DXF it writes is AutoCAD's own exchange format, so the last step is lossless:</p>
+      <ol>
+        <li>In <b>AutoCAD / LT</b>: <code>File ▸ Open</code>, set <i>Files of type</i> to <b>DXF</b>, open the file.</li>
+        <li><code>File ▸ Save As</code> → <b>AutoCAD 2018 Drawing (*.dwg)</b>. Done — no terminal, no admin rights.</li>
+        <li>No AutoCAD on that PC? The free <b>ODA File Converter</b> (opendesign.com) batch-converts DXF → DWG offline.</li>
+      </ol>
+      <div class="note">The kit below holds the DXF plus HOW-TO-DWG.txt (steps + what each layer holds) so anyone on the team can finish the conversion.</div>
+    </div>
+    <div class="ft">
+      <button class="tbtn primary" id="btnDwgGo" style="flex:1">⬇ Download DWG kit (.zip)</button>
+      <a class="tbtn" href="https://www.opendesign.com/guestfiles/oda_file_converter" target="_blank" rel="noopener">ODA converter ↗</a>
+    </div>
+  </div>
+</div>
+
+<!-- About modal -->
+<div class="modal" id="modalAbout">
+  <div class="box">
+    <div class="hd">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#39d5ff" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M12 8v.01M12 11v5"/></svg>
+      <h4>About DRAFTFORGE</h4>
+      <button class="xclose" id="btnAboutClose">✕</button>
+    </div>
+    <div class="bd">
+      <p><b>What it does.</b> Interprets the PDF's drawing operators exactly as a viewer does — clipping paths (viewports, masks, the page edge), dash patterns, nonzero / even-odd fills, colours and line widths — and writes each sheet 1:1 into an AutoCAD 2010 DXF. Bézier arcs become true <code>ARC</code>/<code>CIRCLE</code>/bulge segments; fills become <code>HATCH</code>; widths map to standard lineweights.</p>
+      <p style="margin-top:8px"><b>Text.</b> CAD plots often draw text as outlines of the real font (here Century Gothic) with an invisible copy for searching. <b>Exact outlines</b> keeps those outlines as solid fills — the sheet looks identical — and keeps the invisible words on an OFF, non-plotting layer so FIND still works. <b>Editable TEXT</b> swaps the outlines for TEXT entities in GOTHIC.TTF, sized to the outlines (close, not pixel-identical; stacked fractions become inline).</p>
+      <p style="margin-top:8px"><b>Limits.</b> A PDF holds the plotted sheet, not the model: original layers, blocks, dimensions and viewport scales are not in it. Scanned PDFs have no vectors to recover.</p>
+      <p style="margin-top:8px"><b>Shortcuts.</b> <code>drag</code> pan · <code>wheel</code> zoom · <code>0 / F</code> fit · <code>+ −</code> zoom · <code>G</code> grid · <code>[ ]</code> prev/next sheet · <code>1</code> CAD · <code>2</code> split · <code>3</code> PDF.</p>
+      <p style="margin-top:8px"><b>Privacy.</b> 100% client-side. Respect the ownership notices on the drawings you convert.</p>
+    </div>
+    <div class="ft"><button class="tbtn primary" id="btnAboutOk" style="flex:1">Got it</button></div>
+  </div>
+</div>
+
+<div id="toasts"></div>
+
+<script>{{src/dxf-template.js}}</script>
+<script>{{vendor/pdf.min.js}}</script>
+<script>{{vendor/pdf.worker.min.js}}</script>
+<script>{{src/engine.js}}</script>
+<script>{{src/app.js}}</script>
+</body>
+</html>

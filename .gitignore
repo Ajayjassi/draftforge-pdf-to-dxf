@@ -1,0 +1,11 @@
+node_modules/
+out/
+dist/
+*.log
+# drawings never go in this repo
+*.pdf
+*.dwg
+*.dxf
+*.zip
+__pycache__/
+.claude/
